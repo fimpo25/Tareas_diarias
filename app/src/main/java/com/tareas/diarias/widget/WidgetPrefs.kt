@@ -1,6 +1,21 @@
 package com.tareas.diarias.widget
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Señal para redibujar los widgets que ya están en pantalla. Glance mantiene viva la sesión
+ * del widget un rato y, sin esto, no vuelve a leer los ajustes ni la fecha.
+ */
+object WidgetRefresh {
+    private val _tick = MutableStateFlow(0L)
+    val tick: StateFlow<Long> = _tick.asStateFlow()
+    fun bump() {
+        _tick.value = _tick.value + 1
+    }
+}
 
 /** Ajustes de cada widget (puede haber varios en la pantalla de inicio). */
 data class WidgetStyle(
@@ -40,6 +55,18 @@ object WidgetPrefs {
             .putBoolean("done_$widgetId", s.showDone)
             .putString("who_$widgetId", s.who)
             .apply()
+        WidgetRefresh.bump()
+    }
+
+    /** Descripción corta para elegir entre varios widgets. */
+    fun describe(s: WidgetStyle, memberName: (String) -> String?): String {
+        val who = when (s.who) {
+            WidgetStyle.WHO_ME -> "Mis tareas"
+            WidgetStyle.WHO_ALL -> "Todo el grupo"
+            else -> memberName(s.who) ?: "Integrante"
+        }
+        val colors = if (s.dark) "oscuro" else "claro"
+        return "$who · $colors · ${s.transparency} % transparente"
     }
 
     fun delete(context: Context, widgetId: Int) {

@@ -84,9 +84,10 @@ class TasksWidget : GlanceAppWidget() {
         val c = context.container
         provideContent {
             val ctx = LocalContext.current
-            // Se lee en cada recomposición: update() desde la configuración lo refresca.
-            val style = WidgetPrefs.get(ctx, widgetId)
-            val day = today()
+            // Cada cambio de ajustes, de día o de datos incrementa tick y fuerza a releer todo.
+            val tick by WidgetRefresh.tick.collectAsState()
+            val style = remember(tick) { WidgetPrefs.get(ctx, widgetId) }
+            val day = remember(tick) { today() }
             val dayN = day.toEpochDay()
 
             val tasks by remember { c.repo.tasks() }.collectAsState(emptyList())
@@ -297,6 +298,7 @@ class MidnightReceiver : BroadcastReceiver() {
         val result = goAsync()
         context.container.scope.launch {
             try {
+                WidgetRefresh.bump()
                 TasksWidget().updateAll(context)
                 schedule(context)
             } finally {

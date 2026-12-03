@@ -9,6 +9,7 @@ import com.tareas.diarias.reminders.ReminderScheduler
 import com.tareas.diarias.sync.SyncManager
 import com.tareas.diarias.widget.MidnightReceiver
 import com.tareas.diarias.widget.TasksWidget
+import com.tareas.diarias.widget.WidgetRefresh
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,7 @@ class AppContainer(private val app: Application) {
         widgetJob?.cancel()
         widgetJob = scope.launch {
             delay(400)
+            WidgetRefresh.bump()
             runCatching { TasksWidget().updateAll(app) }
         }
     }

@@ -62,6 +62,7 @@ import com.tareas.diarias.ui.DateNavigator
 import com.tareas.diarias.ui.EmptyState
 import com.tareas.diarias.ui.SectionTitle
 import com.tareas.diarias.ui.TaskRow
+import com.tareas.diarias.ui.WidgetSettingsButton
 import com.tareas.diarias.ui.rememberContainer
 import com.tareas.diarias.ui.theme.paletteColor
 import com.tareas.diarias.update.UpdateManager
@@ -116,6 +117,7 @@ fun TodayScreen(
             TopAppBar(
                 title = { Text(if (groupId != null) "Mis tareas" else "Tareas Diarias") },
                 actions = {
+                    WidgetSettingsButton()
                     IconButton(onClick = onMyProgress) { Icon(Icons.Default.Insights, "Mi progreso") }
                     IconButton(onClick = onUpdates) {
                         BadgedBox(badge = { if (update is UpdateState.Available) Badge() }) {
