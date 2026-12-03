@@ -8,6 +8,17 @@ App Android para registrar tareas, definir qué días y cada cuánto se repiten,
 - **Tareas** — todas las tareas, agrupadas en privadas y por integrante.
 - **Equipo** — el grupo: cada integrante con lo que hizo hoy, porcentaje de la semana y de 30 días, racha y barras de los últimos 7 días. Tocando uno se ve su detalle: tareas del día (se pueden marcar), últimos 14 días y cumplimiento por tarea.
 
+### Widget "Tareas de hoy"
+
+Widget de pantalla de inicio (redimensionable) con las tareas del día: tocando una se marca o desmarca, el **+** abre una tarea nueva y el encabezado abre la app. Al ponerlo se elige:
+
+- **Transparencia del fondo** (0 % sólido a 100 % sin fondo), con vista previa.
+- **Colores**: oscuro con texto claro, o claro con texto oscuro.
+- **Qué mostrar**: mis tareas, todo el grupo o un integrante en particular.
+- Mostrar u ocultar las ya hechas.
+
+En Android 12+ se reconfigura manteniéndolo apretado. Se actualiza solo con cada cambio (también los que llegan de otros teléfonos) y al cambiar el día.
+
 ### Repetición
 
 Una vez · Diaria (cada N días) · Semanal (días elegidos, cada N semanas) · Mensual (día del mes, cada N meses). Fecha de inicio, fecha de fin opcional, hora opcional con **aviso por notificación** (con botón "Hecha" en la notificación).

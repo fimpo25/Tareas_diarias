@@ -2,6 +2,7 @@ package com.tareas.diarias
 
 import android.Manifest
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -58,15 +60,30 @@ private val TABS = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_OPEN = "abrir"
+        const val OPEN_NEW_TASK = "nueva_tarea"
+    }
+
+    /** Pedido de abrir una pantalla (desde el widget). */
+    private val openRequest = mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openRequest.value = intent.getStringExtra(EXTRA_OPEN)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
         setContent {
             TareasTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     NotificationPermission()
                     LaunchedEffect(Unit) { UpdateManager.autoCheck() }
-                    AppNav()
+                    AppNav(openRequest.value) { openRequest.value = null }
                 }
             }
         }
@@ -105,7 +122,7 @@ private fun NavHostController.goTab(route: String) {
 }
 
 @Composable
-private fun AppNav() {
+private fun AppNav(openRequest: String?, onOpenHandled: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -113,6 +130,11 @@ private fun AppNav() {
 
     fun editTask(id: String?, assignee: String? = null) {
         nav.navigate("task?id=${id ?: ""}&assignee=${assignee ?: ""}")
+    }
+
+    LaunchedEffect(openRequest) {
+        if (openRequest == MainActivity.OPEN_NEW_TASK) editTask(null)
+        if (openRequest != null) onOpenHandled()
     }
 
     Scaffold(

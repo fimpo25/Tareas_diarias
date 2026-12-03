@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tareas Diarias</string>
+    <string name="widget_name">Tareas de hoy</string>
+    <string name="widget_description">Las tareas del día para tildar desde la pantalla de inicio</string>
 </resources>

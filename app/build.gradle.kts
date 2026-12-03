@@ -92,6 +92,9 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
+    // Widget de pantalla de inicio
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+
     // Código QR para vincular teléfonos
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
