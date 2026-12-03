@@ -277,14 +277,19 @@ fun SyncSetupScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
 
     fun applyJson(json: String) {
-        message = try {
+        try {
             val cfg = FirebaseConfig.fromGoogleServicesJson(json)
             c.prefs.setConfig(cfg)
             c.sync.restart()
             pasted = ""
-            "Listo: proyecto «${cfg.projectId}» configurado."
+            message = "Listo: proyecto «${cfg.projectId}» configurado."
+            // Confirmación visible aunque la pantalla esté desplazada, y vuelta a Equipo.
+            Toast.makeText(context, "Servidor configurado: ${cfg.projectId}", Toast.LENGTH_LONG).show()
+            onBack()
         } catch (e: Exception) {
-            "No se pudo leer el archivo: ${e.message ?: "formato inválido"}"
+            val err = "No se pudo leer el archivo: ${e.message ?: "formato inválido"}"
+            message = err
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -293,7 +298,12 @@ fun SyncSetupScreen(onBack: () -> Unit) {
             val text = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
             }.getOrNull()
-            if (text == null) message = "No se pudo abrir el archivo." else applyJson(text)
+            if (text == null) {
+                message = "No se pudo abrir el archivo."
+                Toast.makeText(context, "No se pudo abrir el archivo.", Toast.LENGTH_LONG).show()
+            } else {
+                applyJson(text)
+            }
         }
     }
 
@@ -379,6 +389,7 @@ fun SyncSetupScreen(onBack: () -> Unit) {
         OutlinedButton(onClick = { applyJson(pasted) }, enabled = pasted.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("Usar texto pegado")
         }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold) }
         if (config != null && groupId == null) {
             TextButton(onClick = { c.prefs.setConfig(null); c.sync.restart(); message = "Configuración borrada." }) {
                 Text("Borrar configuración", color = MaterialTheme.colorScheme.error)
