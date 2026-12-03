@@ -277,10 +277,13 @@ private fun CompletionEntity.toMap(): Map<String, Any?> = mapOf(
     "updatedAt" to updatedAt,
 )
 
-private fun DocumentSnapshot.toCompletion(gid: String): CompletionEntity? = CompletionEntity(
+private fun DocumentSnapshot.toCompletion(gid: String): CompletionEntity? {
+    val taskId = getString("taskId") ?: return null
+    val date = getLong("date") ?: return null
+    return CompletionEntity(
     id = id,
-    taskId = getString("taskId") ?: return null,
-    date = getLong("date") ?: return null,
+    taskId = taskId,
+    date = date,
     done = getBoolean("done") ?: false,
     doneAt = getLong("doneAt") ?: 0L,
     doneBy = getString("doneBy") ?: "",
@@ -288,6 +291,7 @@ private fun DocumentSnapshot.toCompletion(gid: String): CompletionEntity? = Comp
     updatedAt = getLong("updatedAt") ?: 0L,
     dirty = false,
 )
+}
 
 private fun MemberEntity.toMap(): Map<String, Any?> = mapOf(
     "name" to name,
@@ -297,13 +301,16 @@ private fun MemberEntity.toMap(): Map<String, Any?> = mapOf(
     "deleted" to deleted,
 )
 
-private fun DocumentSnapshot.toMember(gid: String): MemberEntity? = MemberEntity(
+private fun DocumentSnapshot.toMember(gid: String): MemberEntity? {
+    val name = getString("name") ?: return null
+    return MemberEntity(
     id = id,
     groupId = gid,
-    name = getString("name") ?: return null,
+    name = name,
     color = int("color"),
     deviceId = getString("deviceId"),
     updatedAt = getLong("updatedAt") ?: 0L,
     deleted = getBoolean("deleted") ?: false,
     dirty = false,
 )
+}
