@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hoja con lista de tareas tildadas -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFF4F8FC"
+        android:pathData="M36,28 h36 a6,6 0 0 1 6,6 v40 a6,6 0 0 1 -6,6 h-36 a6,6 0 0 1 -6,-6 v-40 a6,6 0 0 1 6,-6 z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2E5E8C"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M38,41 l3.5,3.5 l6,-7 M38,55 l3.5,3.5 l6,-7" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2E5E8C"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M53,41 h17 M53,55 h17 M53,69 h12" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#9FB6CC"
+        android:strokeWidth="2.6"
+        android:pathData="M38.5,65.5 h8 v8 h-8 z" />
+</vector>
