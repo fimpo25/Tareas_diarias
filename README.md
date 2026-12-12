@@ -6,6 +6,7 @@ App Android para registrar tareas, definir qué días y cada cuánto se repiten,
 
 - **Hoy** — las tareas que te tocan en el día, con tilde grande para marcarlas, barra de avance y racha de días cumplidos. Se puede navegar a días anteriores o siguientes. Las tareas de "una vez" que quedaron sin hacer aparecen como **Atrasadas**.
 - **Tareas** — todas las tareas, agrupadas en privadas y por integrante.
+- **Listas** — listas de cosas (supermercado, valija, regalos…): se agrega escribiendo abajo (si se pegan varias líneas, entra una por renglón), se tacha tocando, mantener apretado para editar. Los tachados bajan a una sección plegable. Menú: desmarcar todo (para reusar la lista), borrar tachados, compartir como texto. Una lista puede ser privada o **compartida con el grupo**: todos ven, agregan y tachan, y queda quién tachó cada cosa.
 - **Equipo** — el grupo: cada integrante con lo que hizo hoy, porcentaje de la semana y de 30 días, racha y barras de los últimos 7 días. Tocando uno se ve su detalle: tareas del día (se pueden marcar), últimos 14 días y cumplimiento por tarea.
 
 ### Widget "Tareas de hoy"

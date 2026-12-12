@@ -13,6 +13,8 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
 import com.tareas.diarias.data.CompletionEntity
 import com.tareas.diarias.data.FirebaseConfig
+import com.tareas.diarias.data.ListEntity
+import com.tareas.diarias.data.ListItemEntity
 import com.tareas.diarias.data.MemberEntity
 import com.tareas.diarias.data.Prefs
 import com.tareas.diarias.data.TareasDao
@@ -140,6 +142,12 @@ class SyncManager(
         regs += root.collection("completions").addSnapshotListener { snap, err ->
             handle(snap, err) { docs -> docs.forEach { applyCompletion(gid, it) } }
         }
+        regs += root.collection("lists").addSnapshotListener { snap, err ->
+            handle(snap, err) { docs -> docs.forEach { applyList(gid, it) } }
+        }
+        regs += root.collection("items").addSnapshotListener { snap, err ->
+            handle(snap, err) { docs -> docs.forEach { applyItem(gid, it) } }
+        }
         regs += root.collection("meta").document("info").addSnapshotListener { snap, err ->
             if (err == null && snap != null && snap.exists()) {
                 val name = snap.getString("name")
@@ -181,6 +189,18 @@ class SyncManager(
         if (local == null || remote.updatedAt > local.updatedAt) dao.upsertCompletion(remote)
     }
 
+    private suspend fun applyList(gid: String, d: DocumentSnapshot) {
+        val remote = d.toList(gid) ?: return
+        val local = dao.list(remote.id)
+        if (local == null || remote.updatedAt > local.updatedAt) dao.upsertList(remote)
+    }
+
+    private suspend fun applyItem(gid: String, d: DocumentSnapshot) {
+        val remote = d.toItem(gid) ?: return
+        val local = dao.item(remote.id)
+        if (local == null || remote.updatedAt > local.updatedAt) dao.upsertItem(remote)
+    }
+
     private suspend fun applyMember(gid: String, d: DocumentSnapshot) {
         val remote = d.toMember(gid) ?: return
         val local = dao.member(remote.id)
@@ -210,6 +230,14 @@ class SyncManager(
         for (c in dao.dirtyCompletions(gid)) {
             root.collection("completions").document(c.id).set(c.toMap()).addOnFailureListener(onFail)
             dao.cleanCompletion(c.id, c.updatedAt)
+        }
+        for (l in dao.dirtyLists(gid)) {
+            root.collection("lists").document(l.id).set(l.toMap()).addOnFailureListener(onFail)
+            dao.cleanList(l.id, l.updatedAt)
+        }
+        for (i in dao.dirtyItems(gid)) {
+            root.collection("items").document(i.id).set(i.toMap()).addOnFailureListener(onFail)
+            dao.cleanItem(i.id, i.updatedAt)
         }
         if (prefs.metaDirty && prefs.groupId.value == gid) {
             root.collection("meta").document("info")
@@ -313,4 +341,55 @@ private fun DocumentSnapshot.toMember(gid: String): MemberEntity? {
     deleted = getBoolean("deleted") ?: false,
     dirty = false,
 )
+}
+
+private fun ListEntity.toMap(): Map<String, Any?> = mapOf(
+    "name" to name,
+    "color" to color,
+    "createdBy" to createdBy,
+    "createdAt" to createdAt,
+    "updatedAt" to updatedAt,
+    "deleted" to deleted,
+)
+
+private fun DocumentSnapshot.toList(gid: String): ListEntity? {
+    val name = getString("name") ?: return null
+    return ListEntity(
+        id = id,
+        name = name,
+        color = int("color"),
+        groupId = gid,
+        createdBy = getString("createdBy") ?: "",
+        createdAt = getLong("createdAt") ?: 0L,
+        updatedAt = getLong("updatedAt") ?: 0L,
+        deleted = getBoolean("deleted") ?: false,
+        dirty = false,
+    )
+}
+
+private fun ListItemEntity.toMap(): Map<String, Any?> = mapOf(
+    "listId" to listId,
+    "text" to text,
+    "checked" to checked,
+    "position" to position,
+    "checkedBy" to checkedBy,
+    "updatedAt" to updatedAt,
+    "deleted" to deleted,
+)
+
+private fun DocumentSnapshot.toItem(gid: String): ListItemEntity? {
+    val listId = getString("listId") ?: return null
+    val text = getString("text") ?: return null
+    return ListItemEntity(
+        id = id,
+        listId = listId,
+        text = text,
+        checked = getBoolean("checked") ?: false,
+        position = getLong("position") ?: 0L,
+        checkedBy = getString("checkedBy") ?: "",
+        groupId = gid,
+        updatedAt = getLong("updatedAt") ?: 0L,
+        deleted = getBoolean("deleted") ?: false,
+        dirty = false,
+    )
 }

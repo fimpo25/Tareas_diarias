@@ -74,3 +74,34 @@ data class MemberEntity(
     val deleted: Boolean = false,
     val dirty: Boolean = false,
 )
+
+/** Una lista de cosas (compras, valija…). Si [groupId] no es null se comparte con el grupo. */
+@Entity(tableName = "lists", indices = [Index("groupId")])
+data class ListEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val color: Int = 0,
+    val groupId: String? = null,
+    val createdBy: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+    val deleted: Boolean = false,
+    val dirty: Boolean = false,
+)
+
+/** Un renglón de una lista. */
+@Entity(tableName = "list_items", indices = [Index("listId"), Index("groupId")])
+data class ListItemEntity(
+    @PrimaryKey val id: String,
+    val listId: String,
+    val text: String,
+    val checked: Boolean = false,
+    /** Orden dentro de la lista (más chico = más arriba). */
+    val position: Long = System.currentTimeMillis(),
+    /** Nombre de quien lo tachó. */
+    val checkedBy: String = "",
+    val groupId: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val deleted: Boolean = false,
+    val dirty: Boolean = false,
+)

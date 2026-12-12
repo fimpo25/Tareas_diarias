@@ -189,6 +189,120 @@ class Repository(
         dao.deleteGroupTasks(gid)
         dao.deleteGroupCompletions(gid)
         dao.deleteGroupMembers(gid)
+        dao.deleteGroupLists(gid)
+        dao.deleteGroupItems(gid)
+    }
+
+    // ------------------------------------------------------------------ Listas
+
+    fun lists(): Flow<List<ListEntity>> = dao.lists()
+    fun listFlow(id: String): Flow<ListEntity?> = dao.listFlow(id)
+    fun items(listId: String): Flow<List<ListItemEntity>> = dao.items(listId)
+    fun allItems(): Flow<List<ListItemEntity>> = dao.allItems()
+
+    suspend fun createList(name: String, color: Int, shared: Boolean): String {
+        val gid = if (shared) prefs.groupId.value else null
+        val l = ListEntity(
+            id = UUID.randomUUID().toString(),
+            name = name.trim(),
+            color = color,
+            groupId = gid,
+            createdBy = myDisplayName(),
+            dirty = gid != null,
+        )
+        dao.upsertList(l)
+        changed()
+        return l.id
+    }
+
+    /** Cambia nombre/color; si [share] es true y era privada, pasa a compartirse con el grupo. */
+    suspend fun updateList(id: String, name: String, color: Int, share: Boolean) {
+        val l = dao.list(id) ?: return
+        val now = System.currentTimeMillis()
+        val gid = prefs.groupId.value
+        val newGroup = if (l.groupId == null && share && gid != null) gid else l.groupId
+        dao.upsertList(l.copy(name = name.trim(), color = color, groupId = newGroup, updatedAt = now, dirty = newGroup != null))
+        if (l.groupId == null && newGroup != null) {
+            dao.upsertItems(dao.itemsNow(id).map { it.copy(groupId = newGroup, updatedAt = now, dirty = true) })
+        }
+        changed()
+    }
+
+    suspend fun deleteList(id: String) {
+        val l = dao.list(id) ?: return
+        val now = System.currentTimeMillis()
+        val shared = l.groupId != null
+        dao.upsertList(l.copy(deleted = true, updatedAt = now, dirty = shared))
+        dao.upsertItems(dao.itemsNow(id).map { it.copy(deleted = true, updatedAt = now, dirty = shared) })
+        changed()
+    }
+
+    /** Agrega uno o varios renglones (si el texto tiene varias líneas, una por renglón). */
+    suspend fun addItems(listId: String, text: String) {
+        val l = dao.list(listId) ?: return
+        val lines = text.lines().map { it.trim().trimStart('-', '•', '*', '☐', '☑', '✓').trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return
+        val now = System.currentTimeMillis()
+        dao.upsertItems(
+            lines.mapIndexed { i, t ->
+                ListItemEntity(
+                    id = UUID.randomUUID().toString(),
+                    listId = listId,
+                    text = t,
+                    position = now + i,
+                    groupId = l.groupId,
+                    updatedAt = now,
+                    dirty = l.groupId != null,
+                )
+            },
+        )
+        changed()
+    }
+
+    suspend fun toggleItem(id: String) {
+        val i = dao.item(id) ?: return
+        val checked = !i.checked
+        dao.upsertItem(
+            i.copy(
+                checked = checked,
+                checkedBy = if (checked) myDisplayName() else "",
+                updatedAt = System.currentTimeMillis(),
+                dirty = i.groupId != null,
+            ),
+        )
+        changed()
+    }
+
+    suspend fun editItem(id: String, text: String) {
+        val i = dao.item(id) ?: return
+        dao.upsertItem(i.copy(text = text.trim(), updatedAt = System.currentTimeMillis(), dirty = i.groupId != null))
+        changed()
+    }
+
+    suspend fun deleteItem(id: String) {
+        val i = dao.item(id) ?: return
+        dao.upsertItem(i.copy(deleted = true, updatedAt = System.currentTimeMillis(), dirty = i.groupId != null))
+        changed()
+    }
+
+    /** Desmarca todo (para reusar la lista, por ejemplo la de la valija). */
+    suspend fun uncheckAll(listId: String) {
+        val now = System.currentTimeMillis()
+        dao.upsertItems(
+            dao.itemsNow(listId).filter { it.checked }
+                .map { it.copy(checked = false, checkedBy = "", updatedAt = now, dirty = it.groupId != null) },
+        )
+        changed()
+    }
+
+    /** Borra los renglones tachados. */
+    suspend fun clearChecked(listId: String) {
+        val now = System.currentTimeMillis()
+        dao.upsertItems(
+            dao.itemsNow(listId).filter { it.checked }
+                .map { it.copy(deleted = true, updatedAt = now, dirty = it.groupId != null) },
+        )
+        changed()
     }
 
     fun linkCode(): LinkCode? {

@@ -6,6 +6,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
 
@@ -71,6 +73,49 @@ interface TareasDao {
     @Query("UPDATE members SET dirty = 0 WHERE id = :id AND updatedAt = :updatedAt")
     suspend fun cleanMember(id: String, updatedAt: Long)
 
+    // ---- Listas
+    @Query("SELECT * FROM lists WHERE deleted = 0 ORDER BY createdAt DESC")
+    fun lists(): Flow<List<ListEntity>>
+
+    @Query("SELECT * FROM lists WHERE id = :id")
+    fun listFlow(id: String): Flow<ListEntity?>
+
+    @Query("SELECT * FROM lists WHERE id = :id")
+    suspend fun list(id: String): ListEntity?
+
+    @Upsert
+    suspend fun upsertList(l: ListEntity)
+
+    @Query("SELECT * FROM lists WHERE dirty = 1 AND groupId = :groupId")
+    suspend fun dirtyLists(groupId: String): List<ListEntity>
+
+    @Query("UPDATE lists SET dirty = 0 WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun cleanList(id: String, updatedAt: Long)
+
+    @Query("SELECT * FROM list_items WHERE deleted = 0")
+    fun allItems(): Flow<List<ListItemEntity>>
+
+    @Query("SELECT * FROM list_items WHERE listId = :listId AND deleted = 0 ORDER BY position")
+    fun items(listId: String): Flow<List<ListItemEntity>>
+
+    @Query("SELECT * FROM list_items WHERE listId = :listId AND deleted = 0 ORDER BY position")
+    suspend fun itemsNow(listId: String): List<ListItemEntity>
+
+    @Query("SELECT * FROM list_items WHERE id = :id")
+    suspend fun item(id: String): ListItemEntity?
+
+    @Upsert
+    suspend fun upsertItem(i: ListItemEntity)
+
+    @Upsert
+    suspend fun upsertItems(i: List<ListItemEntity>)
+
+    @Query("SELECT * FROM list_items WHERE dirty = 1 AND groupId = :groupId")
+    suspend fun dirtyItems(groupId: String): List<ListItemEntity>
+
+    @Query("UPDATE list_items SET dirty = 0 WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun cleanItem(id: String, updatedAt: Long)
+
     // ---- Salir de un grupo
     @Query("DELETE FROM tasks WHERE groupId = :groupId")
     suspend fun deleteGroupTasks(groupId: String)
@@ -80,18 +125,50 @@ interface TareasDao {
 
     @Query("DELETE FROM members WHERE groupId = :groupId")
     suspend fun deleteGroupMembers(groupId: String)
+
+    @Query("DELETE FROM lists WHERE groupId = :groupId")
+    suspend fun deleteGroupLists(groupId: String)
+
+    @Query("DELETE FROM list_items WHERE groupId = :groupId")
+    suspend fun deleteGroupItems(groupId: String)
 }
 
 @Database(
-    entities = [TaskEntity::class, CompletionEntity::class, MemberEntity::class],
-    version = 1,
+    entities = [
+        TaskEntity::class, CompletionEntity::class, MemberEntity::class,
+        ListEntity::class, ListItemEntity::class,
+    ],
+    version = 2,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): TareasDao
 
     companion object {
+        /** v2: listas. Conserva todas las tareas existentes. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lists` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`color` INTEGER NOT NULL, `groupId` TEXT, `createdBy` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "`deleted` INTEGER NOT NULL, `dirty` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_lists_groupId` ON `lists` (`groupId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `list_items` (`id` TEXT NOT NULL, `listId` TEXT NOT NULL, " +
+                        "`text` TEXT NOT NULL, `checked` INTEGER NOT NULL, `position` INTEGER NOT NULL, " +
+                        "`checkedBy` TEXT NOT NULL, `groupId` TEXT, `updatedAt` INTEGER NOT NULL, " +
+                        "`deleted` INTEGER NOT NULL, `dirty` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_list_items_listId` ON `list_items` (`listId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_list_items_groupId` ON `list_items` (`groupId`)")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "tareas.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "tareas.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

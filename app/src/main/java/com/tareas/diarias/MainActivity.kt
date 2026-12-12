@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
@@ -39,6 +40,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.tareas.diarias.ui.lists.ListDetailScreen
+import com.tareas.diarias.ui.lists.ListsScreen
 import com.tareas.diarias.ui.tasks.TaskEditScreen
 import com.tareas.diarias.ui.tasks.TasksScreen
 import com.tareas.diarias.ui.team.JoinScreen
@@ -56,6 +59,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val TABS = listOf(
     Tab("today", "Hoy", Icons.Default.Today),
     Tab("tasks", "Tareas", Icons.AutoMirrored.Filled.FormatListBulleted),
+    Tab("lists", "Listas", Icons.Default.Checklist),
     Tab("team", "Equipo", Icons.Default.Groups),
 )
 
@@ -169,6 +173,15 @@ private fun AppNav(openRequest: String?, onOpenHandled: () -> Unit) {
                 }
                 composable("tasks") {
                     TasksScreen(onEditTask = { editTask(it) })
+                }
+                composable("lists") {
+                    ListsScreen(onOpenList = { nav.navigate("list/$it") })
+                }
+                composable(
+                    route = "list/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                ) { e ->
+                    ListDetailScreen(listId = e.arguments?.getString("id") ?: "", onBack = { nav.popBackStack() })
                 }
                 composable("team") {
                     TeamScreen(
