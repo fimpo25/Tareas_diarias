@@ -1,5 +1,6 @@
 package com.tareas.diarias.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -75,12 +76,23 @@ data class MemberEntity(
     val dirty: Boolean = false,
 )
 
+/** Tipos de lista. */
+object ListKind {
+    /** Cosas para tachar. */
+    const val ITEMS = "items"
+    /** Conceptos con importe, para dividir entre comensales. */
+    const val EXPENSES = "expenses"
+}
+
 /** Una lista de cosas (compras, valija…). Si [groupId] no es null se comparte con el grupo. */
 @Entity(tableName = "lists", indices = [Index("groupId")])
 data class ListEntity(
     @PrimaryKey val id: String,
     val name: String,
     val color: Int = 0,
+    @ColumnInfo(defaultValue = "'items'") val kind: String = ListKind.ITEMS,
+    /** Cantidad de comensales (listas de gastos). */
+    @ColumnInfo(defaultValue = "1") val people: Int = 1,
     val groupId: String? = null,
     val createdBy: String = "",
     val createdAt: Long = System.currentTimeMillis(),
@@ -95,6 +107,8 @@ data class ListItemEntity(
     @PrimaryKey val id: String,
     val listId: String,
     val text: String,
+    /** Importe (listas de gastos). */
+    val amount: Double? = null,
     val checked: Boolean = false,
     /** Orden dentro de la lista (más chico = más arriba). */
     val position: Long = System.currentTimeMillis(),

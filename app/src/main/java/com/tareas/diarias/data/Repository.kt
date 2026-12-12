@@ -200,12 +200,14 @@ class Repository(
     fun items(listId: String): Flow<List<ListItemEntity>> = dao.items(listId)
     fun allItems(): Flow<List<ListItemEntity>> = dao.allItems()
 
-    suspend fun createList(name: String, color: Int, shared: Boolean): String {
+    suspend fun createList(name: String, color: Int, shared: Boolean, kind: String = ListKind.ITEMS): String {
         val gid = if (shared) prefs.groupId.value else null
         val l = ListEntity(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
             color = color,
+            kind = kind,
+            people = if (kind == ListKind.EXPENSES) 2 else 1,
             groupId = gid,
             createdBy = myDisplayName(),
             dirty = gid != null,
@@ -237,18 +239,28 @@ class Repository(
         changed()
     }
 
-    /** Agrega uno o varios renglones (si el texto tiene varias líneas, una por renglón). */
-    suspend fun addItems(listId: String, text: String) {
+    /**
+     * Agrega uno o varios renglones (si el texto tiene varias líneas, una por renglón).
+     * En listas de gastos, un número al final de la línea se toma como importe ("Carne 25.000").
+     */
+    suspend fun addItems(listId: String, text: String, amount: Double? = null) {
         val l = dao.list(listId) ?: return
         val lines = text.lines().map { it.trim().trimStart('-', '•', '*', '☐', '☑', '✓').trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return
+        val expenses = l.kind == ListKind.EXPENSES
         val now = System.currentTimeMillis()
         dao.upsertItems(
-            lines.mapIndexed { i, t ->
+            lines.mapIndexed { i, raw ->
+                val (t, a) = when {
+                    !expenses -> raw to null
+                    lines.size == 1 && amount != null -> raw to amount
+                    else -> splitConceptAmount(raw)
+                }
                 ListItemEntity(
                     id = UUID.randomUUID().toString(),
                     listId = listId,
                     text = t,
+                    amount = a,
                     position = now + i,
                     groupId = l.groupId,
                     updatedAt = now,
@@ -273,9 +285,25 @@ class Repository(
         changed()
     }
 
-    suspend fun editItem(id: String, text: String) {
+    suspend fun editItem(id: String, text: String, amount: Double? = null) {
         val i = dao.item(id) ?: return
-        dao.upsertItem(i.copy(text = text.trim(), updatedAt = System.currentTimeMillis(), dirty = i.groupId != null))
+        dao.upsertItem(
+            i.copy(
+                text = text.trim(),
+                amount = amount ?: i.amount,
+                updatedAt = System.currentTimeMillis(),
+                dirty = i.groupId != null,
+            ),
+        )
+        changed()
+    }
+
+    /** Cantidad de comensales de una lista de gastos. */
+    suspend fun setPeople(listId: String, people: Int) {
+        val l = dao.list(listId) ?: return
+        val n = people.coerceIn(1, 999)
+        if (n == l.people) return
+        dao.upsertList(l.copy(people = n, updatedAt = System.currentTimeMillis(), dirty = l.groupId != null))
         changed()
     }
 

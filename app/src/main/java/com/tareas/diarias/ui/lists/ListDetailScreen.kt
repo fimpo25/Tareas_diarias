@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tareas.diarias.data.ListItemEntity
+import com.tareas.diarias.data.ListKind
 import com.tareas.diarias.ui.ConfirmDialog
 import com.tareas.diarias.ui.rememberContainer
 import com.tareas.diarias.ui.theme.paletteColor
@@ -90,6 +91,10 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
     LaunchedEffect(list?.deleted) { if (list?.deleted == true) onBack() }
 
     val l = list
+    if (l != null && l.kind == ListKind.EXPENSES) {
+        ExpensesScreen(l, items, onBack)
+        return
+    }
     val color = paletteColor(l?.color ?: 0)
     val pending = items.filter { !it.checked }
     val checked = items.filter { it.checked }
@@ -253,7 +258,7 @@ fun ListDetailScreen(listId: String, onBack: () -> Unit) {
             initialShared = l.groupId != null,
             alreadyShared = l.groupId != null,
             onDismiss = { editingList = false },
-        ) { name, col, shared ->
+        ) { name, col, shared, _ ->
             editingList = false
             scope.launch { c.repo.updateList(listId, name, col, shared) }
         }

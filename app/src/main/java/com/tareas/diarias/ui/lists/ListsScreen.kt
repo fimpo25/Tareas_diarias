@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tareas.diarias.data.ListEntity
 import com.tareas.diarias.data.ListItemEntity
+import com.tareas.diarias.data.ListKind
+import com.tareas.diarias.data.formatMoney
+import androidx.compose.material3.FilterChip
 import com.tareas.diarias.ui.ColorPicker
 import com.tareas.diarias.ui.EmptyState
 import com.tareas.diarias.ui.rememberContainer
@@ -110,11 +113,12 @@ fun ListsScreen(onOpenList: (String) -> Unit) {
             initialColor = lists.size,
             canShare = groupId != null,
             initialShared = false,
+            chooseKind = true,
             onDismiss = { creating = false },
-        ) { name, color, shared ->
+        ) { name, color, shared, kind ->
             creating = false
             scope.launch {
-                val id = c.repo.createList(name, color, shared)
+                val id = c.repo.createList(name, color, shared, kind)
                 onOpenList(id)
             }
         }
@@ -158,6 +162,20 @@ private fun ListCard(l: ListEntity, items: List<ListItemEntity>, onClick: () -> 
                         )
                     }
                 }
+                if (l.kind == ListKind.EXPENSES) {
+                    val sum = items.sumOf { it.amount ?: 0.0 }
+                    val people = l.people.coerceAtLeast(1)
+                    Text(
+                        "Total ${formatMoney(sum)} · ${people} ${if (people == 1) "persona" else "personas"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "${formatMoney(sum / people)} por persona",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = color,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
                 val pending = items.filter { !it.checked }.sortedBy { it.position }
                 Text(
                     when {
@@ -187,6 +205,7 @@ private fun ListCard(l: ListEntity, items: List<ListItemEntity>, onClick: () -> 
                             .clip(CircleShape),
                     )
                 }
+                }
             }
         }
     }
@@ -200,9 +219,11 @@ fun ListDialog(
     canShare: Boolean,
     initialShared: Boolean,
     alreadyShared: Boolean = false,
+    chooseKind: Boolean = false,
     onDismiss: () -> Unit,
-    onSave: (name: String, color: Int, shared: Boolean) -> Unit,
+    onSave: (name: String, color: Int, shared: Boolean, kind: String) -> Unit,
 ) {
+    var kind by remember { mutableStateOf(ListKind.ITEMS) }
     var name by remember { mutableStateOf(initialName) }
     var color by remember { mutableIntStateOf(Math.floorMod(initialColor, 10)) }
     var shared by remember { mutableStateOf(initialShared) }
@@ -211,10 +232,24 @@ fun ListDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (chooseKind) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = kind == ListKind.ITEMS,
+                            onClick = { kind = ListKind.ITEMS },
+                            label = { Text("Lista de cosas") },
+                        )
+                        FilterChip(
+                            selected = kind == ListKind.EXPENSES,
+                            onClick = { kind = ListKind.EXPENSES },
+                            label = { Text("Gastos a dividir") },
+                        )
+                    }
+                }
                 OutlinedTextField(
                     name, { name = it },
                     label = { Text("Nombre") },
-                    placeholder = { Text("Ej.: Supermercado") },
+                    placeholder = { Text(if (kind == ListKind.EXPENSES) "Ej.: Asado del sábado" else "Ej.: Supermercado") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
@@ -242,7 +277,7 @@ fun ListDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, color, shared) }, enabled = name.isNotBlank()) { Text("Guardar") }
+            TextButton(onClick = { onSave(name, color, shared, kind) }, enabled = name.isNotBlank()) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )

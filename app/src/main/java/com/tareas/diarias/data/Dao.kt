@@ -138,7 +138,7 @@ interface TareasDao {
         TaskEntity::class, CompletionEntity::class, MemberEntity::class,
         ListEntity::class, ListItemEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -166,9 +166,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: listas de gastos (tipo, comensales e importe). */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `lists` ADD COLUMN `kind` TEXT NOT NULL DEFAULT 'items'")
+                db.execSQL("ALTER TABLE `lists` ADD COLUMN `people` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `list_items` ADD COLUMN `amount` REAL")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "tareas.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

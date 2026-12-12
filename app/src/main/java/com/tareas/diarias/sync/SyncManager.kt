@@ -15,6 +15,7 @@ import com.tareas.diarias.data.CompletionEntity
 import com.tareas.diarias.data.FirebaseConfig
 import com.tareas.diarias.data.ListEntity
 import com.tareas.diarias.data.ListItemEntity
+import com.tareas.diarias.data.ListKind
 import com.tareas.diarias.data.MemberEntity
 import com.tareas.diarias.data.Prefs
 import com.tareas.diarias.data.TareasDao
@@ -346,6 +347,8 @@ private fun DocumentSnapshot.toMember(gid: String): MemberEntity? {
 private fun ListEntity.toMap(): Map<String, Any?> = mapOf(
     "name" to name,
     "color" to color,
+    "kind" to kind,
+    "people" to people,
     "createdBy" to createdBy,
     "createdAt" to createdAt,
     "updatedAt" to updatedAt,
@@ -358,6 +361,8 @@ private fun DocumentSnapshot.toList(gid: String): ListEntity? {
         id = id,
         name = name,
         color = int("color"),
+        kind = getString("kind") ?: ListKind.ITEMS,
+        people = int("people", 1),
         groupId = gid,
         createdBy = getString("createdBy") ?: "",
         createdAt = getLong("createdAt") ?: 0L,
@@ -370,6 +375,7 @@ private fun DocumentSnapshot.toList(gid: String): ListEntity? {
 private fun ListItemEntity.toMap(): Map<String, Any?> = mapOf(
     "listId" to listId,
     "text" to text,
+    "amount" to amount,
     "checked" to checked,
     "position" to position,
     "checkedBy" to checkedBy,
@@ -384,6 +390,7 @@ private fun DocumentSnapshot.toItem(gid: String): ListItemEntity? {
         id = id,
         listId = listId,
         text = text,
+        amount = getDouble("amount"),
         checked = getBoolean("checked") ?: false,
         position = getLong("position") ?: 0L,
         checkedBy = getString("checkedBy") ?: "",
