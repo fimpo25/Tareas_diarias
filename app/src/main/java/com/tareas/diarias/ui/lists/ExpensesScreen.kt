@@ -1,6 +1,17 @@
 package com.tareas.diarias.ui.lists
 
 import android.content.Intent
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.LaunchedEffect
+import com.tareas.diarias.data.PersonBalance
+import com.tareas.diarias.data.Settlement
+import com.tareas.diarias.data.settle
+import com.tareas.diarias.ui.rememberMembers
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,10 +102,25 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
     var confirmDelete by remember { mutableStateOf(false) }
     val conceptFocus = remember { FocusRequester() }
     val amountFocus = remember { FocusRequester() }
+    var payer by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingPayer by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (payer == null) payer = c.repo.defaultPayer() }
+    val members = rememberMembers(c)
+    // Nombres conocidos: los que ya pagaron en esta lista y los integrantes del grupo.
+    val knownNames = remember(items, members, payer) {
+        val seen = LinkedHashMap<String, String>()
+        (items.map { it.paidBy } + members.map { it.name } + listOfNotNull(payer))
+            .map { it.trim() }.filter { it.isNotEmpty() }
+            .forEach { seen.putIfAbsent(it.lowercase(), it) }
+        seen.values.toList()
+    }
 
     val total = items.sumOf { it.amount ?: 0.0 }
     val people = l.people.coerceAtLeast(1)
-    val perPerson = total / people
+    val settlement = settle(items, people)
+    val perPerson = settlement.share
+    val anyPayer = items.any { it.paidBy.isNotBlank() }
+    val payersCount = settlement.balances.count { !it.anonymous }
     val amount = parseAmount(amountText)
     val canAdd = concept.isNotBlank() && amount != null
 
@@ -104,7 +130,8 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
             if (concept.contains('\n')) {
                 val text = concept
                 concept = ""
-                scope.launch { c.repo.addItems(l.id, text) }
+                val p = payer.orEmpty()
+                scope.launch { c.repo.addItems(l.id, text, paidBy = p) }
             }
             return
         }
@@ -112,18 +139,33 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
         val a = amount
         concept = ""
         amountText = ""
-        scope.launch { c.repo.addItems(l.id, text, a) }
+        val p = payer.orEmpty()
+        scope.launch { c.repo.addItems(l.id, text, a, p) }
         conceptFocus.requestFocus()
     }
 
     fun shareText() {
         val body = buildString {
             append(l.name).append('\n')
-            items.forEach { append("• ").append(it.text).append(": ").append(formatMoney(it.amount ?: 0.0)).append('\n') }
+            items.forEach {
+                append("• ").append(it.text).append(": ").append(formatMoney(it.amount ?: 0.0))
+                if (it.paidBy.isNotBlank()) append(" (pagó ").append(it.paidBy.trim()).append(')')
+                append('\n')
+            }
             append('\n')
             append("Total: ").append(formatMoney(total)).append('\n')
-            append("Comensales: ").append(people).append('\n')
+            append("Comensales: ").append(settlement.people).append('\n')
             append("Por persona: ").append(formatMoney(perPerson))
+            if (anyPayer) {
+                append("\n\nCómo queda:\n")
+                settlement.balances.forEach { b -> append("• ").append(balanceLine(b)).append('\n') }
+                if (settlement.transfers.isNotEmpty()) {
+                    append("\nPagos para saldar:\n")
+                    settlement.transfers.forEach { t ->
+                        append("• ").append(t.from).append(" → ").append(t.to).append(": ").append(formatMoney(t.amount)).append('\n')
+                    }
+                }
+            }
         }
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body)
         context.startActivity(Intent.createChooser(send, "Compartir gastos"))
@@ -159,14 +201,20 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Row(
+                Column(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                PayerChips(
+                    names = knownNames,
+                    selected = payer.orEmpty(),
+                    onSelect = { payer = it },
+                    onAddNew = { addingPayer = true },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = concept,
                         onValueChange = { concept = it },
@@ -200,6 +248,7 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
                         Icon(Icons.AutoMirrored.Filled.Send, "Agregar")
                     }
                 }
+                }
             }
         },
     ) { padding ->
@@ -227,18 +276,18 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Comensales", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             FilledTonalIconButton(
-                                onClick = { scope.launch { c.repo.setPeople(l.id, people - 1) } },
-                                enabled = people > 1,
+                                onClick = { scope.launch { c.repo.setPeople(l.id, settlement.people - 1) } },
+                                enabled = settlement.people > maxOf(1, payersCount),
                             ) { Icon(Icons.Default.Remove, "Uno menos") }
                             Text(
-                                people.toString(),
+                                settlement.people.toString(),
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .padding(horizontal = 10.dp)
                                     .combinedClickable(onClick = { editingPeople = true }),
                             )
-                            FilledTonalIconButton(onClick = { scope.launch { c.repo.setPeople(l.id, people + 1) } }) {
+                            FilledTonalIconButton(onClick = { scope.launch { c.repo.setPeople(l.id, settlement.people + 1) } }) {
                                 Icon(Icons.Default.Add, "Uno más")
                             }
                         }
@@ -259,6 +308,10 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
                         }
                     }
                 }
+            }
+
+            if (anyPayer && total > 0) {
+                item { SettlementCard(settlement) }
             }
 
             if (items.isEmpty()) {
@@ -287,13 +340,20 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 6.dp),
                     )
-                    Text(
-                        item.text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (item.paidBy.isBlank()) "sin indicar quién pagó" else "pagó ${item.paidBy.trim()}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (item.paidBy.isBlank()) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
                         item.amount?.let { formatMoney(it) } ?: "—",
                         style = MaterialTheme.typography.bodyLarge,
@@ -317,6 +377,7 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
         var amt by remember(item.id) {
             mutableStateOf(item.amount?.let { formatMoney(it).removePrefix("$ ") } ?: "")
         }
+        var who by remember(item.id) { mutableStateOf(item.paidBy) }
         val parsed = parseAmount(amt)
         AlertDialog(
             onDismissRequest = { editingItem = null },
@@ -334,13 +395,30 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
+                    OutlinedTextField(
+                        who, { who = it },
+                        label = { Text("Pagó") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    )
+                    if (knownNames.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            knownNames.forEach { n ->
+                                FilterChip(
+                                    selected = who.trim().equals(n, ignoreCase = true),
+                                    onClick = { who = n },
+                                    label = { Text(n) },
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         editingItem = null
-                        scope.launch { c.repo.editItem(item.id, text, parsed) }
+                        scope.launch { c.repo.editItem(item.id, text, parsed, who) }
                     },
                     enabled = text.isNotBlank() && parsed != null,
                 ) { Text("Guardar") }
@@ -354,10 +432,23 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
         )
     }
 
+    if (addingPayer) {
+        TextInputDialog(
+            title = "¿Quién pagó?",
+            initial = "",
+            label = "Nombre",
+            confirm = "Usar",
+            onDismiss = { addingPayer = false },
+        ) { name ->
+            addingPayer = false
+            payer = name.trim()
+        }
+    }
+
     if (editingPeople) {
         TextInputDialog(
             title = "Comensales",
-            initial = people.toString(),
+            initial = settlement.people.toString(),
             label = "Cantidad de personas",
             onDismiss = { editingPeople = false },
         ) { v ->
@@ -392,6 +483,106 @@ fun ExpensesScreen(l: ListEntity, items: List<ListItemEntity>, onBack: () -> Uni
             scope.launch {
                 c.repo.deleteList(l.id)
                 onBack()
+            }
+        }
+    }
+}
+
+/** "Juan: pagó $ 30.000 → recibe $ 20.000" */
+private fun balanceLine(b: PersonBalance): String {
+    val paid = if (b.anonymous) "" else ": pagó ${formatMoney(b.paid)}"
+    val result = when {
+        b.balance > 0.005 -> "recibe ${formatMoney(b.balance)}"
+        b.balance < -0.005 -> "pone ${formatMoney(-b.balance)}"
+        else -> "está a mano"
+    }
+    return "${b.name}$paid → $result"
+}
+
+/** Fila de nombres para elegir quién pagó el gasto que se está cargando. */
+@Composable
+private fun PayerChips(names: List<String>, selected: String, onSelect: (String) -> Unit, onAddNew: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Pagó:", style = MaterialTheme.typography.labelLarge)
+        names.forEach { n ->
+            FilterChip(
+                selected = selected.equals(n, ignoreCase = true),
+                onClick = { onSelect(n) },
+                label = { Text(n) },
+            )
+        }
+        AssistChip(
+            onClick = onAddNew,
+            label = { Text("Otro…") },
+            leadingIcon = { Icon(Icons.Default.PersonAdd, null, Modifier.size(16.dp)) },
+        )
+    }
+}
+
+/** Saldo de cada uno y pagos para quedar a mano. */
+@Composable
+private fun SettlementCard(st: Settlement) {
+    val green = androidx.compose.ui.graphics.Color(0xFF2E9E6B)
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Cómo queda cada uno", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            st.balances.forEach { b ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(b.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            if (b.anonymous) "no pagó nada" else "pagó ${formatMoney(b.paid)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    when {
+                        b.balance > 0.005 -> Text(
+                            "recibe ${formatMoney(b.balance)}",
+                            color = green, fontWeight = FontWeight.Bold,
+                        )
+                        b.balance < -0.005 -> Text(
+                            "pone ${formatMoney(-b.balance)}",
+                            color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold,
+                        )
+                        else -> Text("a mano", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (st.transfers.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Text("Pagos para saldar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                st.transfers.forEach { t ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${t.from} → ${t.to}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(formatMoney(t.amount), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (st.unassigned > 0.005) {
+                Text(
+                    "Hay ${formatMoney(st.unassigned)} sin indicar quién pagó: se toman como puestos entre todos. " +
+                        "Tocá esos gastos para asignarlos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

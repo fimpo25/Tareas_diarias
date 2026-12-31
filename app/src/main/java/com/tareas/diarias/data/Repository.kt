@@ -243,7 +243,7 @@ class Repository(
      * Agrega uno o varios renglones (si el texto tiene varias líneas, una por renglón).
      * En listas de gastos, un número al final de la línea se toma como importe ("Carne 25.000").
      */
-    suspend fun addItems(listId: String, text: String, amount: Double? = null) {
+    suspend fun addItems(listId: String, text: String, amount: Double? = null, paidBy: String = "") {
         val l = dao.list(listId) ?: return
         val lines = text.lines().map { it.trim().trimStart('-', '•', '*', '☐', '☑', '✓').trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return
@@ -261,6 +261,7 @@ class Repository(
                     listId = listId,
                     text = t,
                     amount = a,
+                    paidBy = if (expenses) paidBy.trim() else "",
                     position = now + i,
                     groupId = l.groupId,
                     updatedAt = now,
@@ -268,8 +269,22 @@ class Repository(
                 )
             },
         )
+        if (expenses) ensurePeopleCoverPayers(listId)
         changed()
     }
+
+    /** Si hay más personas que pagaron que comensales, sube la cantidad de comensales. */
+    private suspend fun ensurePeopleCoverPayers(listId: String) {
+        val l = dao.list(listId) ?: return
+        val payers = dao.itemsNow(listId).map { it.paidBy.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }.size
+        if (payers > l.people) {
+            dao.upsertList(l.copy(people = payers, updatedAt = System.currentTimeMillis(), dirty = l.groupId != null))
+        }
+    }
+
+    /** Nombre sugerido para "pagó" (el mío en el grupo, o el que usé antes). */
+    suspend fun defaultPayer(): String = myDisplayName().ifBlank { "Yo" }
 
     suspend fun toggleItem(id: String) {
         val i = dao.item(id) ?: return
@@ -285,16 +300,18 @@ class Repository(
         changed()
     }
 
-    suspend fun editItem(id: String, text: String, amount: Double? = null) {
+    suspend fun editItem(id: String, text: String, amount: Double? = null, paidBy: String? = null) {
         val i = dao.item(id) ?: return
         dao.upsertItem(
             i.copy(
                 text = text.trim(),
                 amount = amount ?: i.amount,
+                paidBy = paidBy?.trim() ?: i.paidBy,
                 updatedAt = System.currentTimeMillis(),
                 dirty = i.groupId != null,
             ),
         )
+        if (paidBy != null) ensurePeopleCoverPayers(i.listId)
         changed()
     }
 

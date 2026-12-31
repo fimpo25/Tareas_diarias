@@ -109,6 +109,8 @@ data class ListItemEntity(
     val text: String,
     /** Importe (listas de gastos). */
     val amount: Double? = null,
+    /** Quién pagó este gasto (listas de gastos); vacío = sin indicar. */
+    @ColumnInfo(defaultValue = "''") val paidBy: String = "",
     val checked: Boolean = false,
     /** Orden dentro de la lista (más chico = más arriba). */
     val position: Long = System.currentTimeMillis(),
